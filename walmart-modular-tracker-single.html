@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0071ce" />
+  <title>Modular Planner</title>
+  <style>
+:root {
+  --blue: #0071ce;
+  --yellow: #ffc220;
+  --dark: #081827;
+  --muted: #667085;
+  --line: rgba(8, 24, 39, 0.12);
+  --card: rgba(255, 255, 255, 0.88);
+  --bg: #f4f8fc;
+  --danger: #dc2626;
+  --warning: #b45309;
+  --success: #15803d;
+  --radius: 24px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--dark);
+  background:
+    radial-gradient(circle at top left, rgba(0,113,206,.24), transparent 32rem),
+    radial-gradient(circle at top right, rgba(255,194,32,.28), transparent 22rem),
+    var(--bg);
+  min-height: 100vh;
+}
+
+.app-shell {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--blue);
+  font-weight: 800;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: clamp(2rem, 8vw, 3.5rem); line-height: .95; }
+h2 { margin-bottom: 4px; }
+
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-card, .panel, .schedule-dialog {
+  background: var(--card);
+  border: 1px solid rgba(255,255,255,.8);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 45px rgba(8, 24, 39, .08);
+  backdrop-filter: blur(18px);
+}
+
+.stat-card {
+  padding: 16px;
+  min-height: 116px;
+}
+
+.stat-card.wide, .primary-stat { grid-column: 1 / -1; }
+.stat-card span { display: block; color: var(--muted); font-size: .86rem; font-weight: 700; margin-bottom: 8px; }
+.stat-card strong { display: block; font-size: 1.55rem; line-height: 1.1; }
+.stat-card small { color: var(--muted); display: block; margin-top: 8px; }
+
+.progress-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(0,113,206,.13);
+  overflow: hidden;
+  margin-top: 14px;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--yellow));
+  border-radius: inherit;
+  transition: width .25s ease;
+}
+
+.panel { padding: 18px; margin-bottom: 16px; }
+.panel-header p { color: var(--muted); margin-bottom: 14px; }
+.panel-header.row { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+
+.date-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 8px 11px;
+  background: rgba(0,113,206,.1);
+  color: var(--blue);
+  font-size: .82rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mod-form { display: grid; gap: 12px; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+label { display: grid; gap: 7px; font-size: .9rem; font-weight: 800; color: #26384a; }
+input, textarea, select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255,255,255,.8);
+  padding: 13px 14px;
+  font: inherit;
+  outline: none;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(0,113,206,.12); }
+textarea { resize: vertical; }
+
+.form-actions { display: flex; gap: 10px; }
+button {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 16px;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+.primary-btn { background: var(--blue); color: white; flex: 1; }
+.secondary-btn, .ghost-btn { background: rgba(8,24,39,.08); color: var(--dark); }
+.ghost-btn { white-space: nowrap; }
+
+.compact-list, .mod-list { display: grid; gap: 12px; }
+
+.plan-card, .mod-card {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 14px;
+  background: rgba(255,255,255,.72);
+}
+
+.plan-card.overdue { border-color: rgba(220,38,38,.35); background: rgba(254,242,242,.8); }
+.plan-title, .mod-title { font-weight: 950; font-size: 1.05rem; }
+.plan-meta, .mod-meta, .mod-notes { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+.plan-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.plan-actions button { padding: 9px 12px; font-size: .83rem; }
+
+.mod-top { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.status-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+.status-pill {
+  padding: 8px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--dark);
+  font-size: .82rem;
+  font-weight: 850;
+}
+.status-pill.active { background: var(--blue); color: white; border-color: var(--blue); }
+.status-pill.complete { background: rgba(21,128,61,.12); color: var(--success); border-color: rgba(21,128,61,.2); }
+.status-pill.overdue-label { background: rgba(220,38,38,.12); color: var(--danger); border-color: rgba(220,38,38,.2); }
+
+.card-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.card-actions button { padding: 9px 12px; font-size: .85rem; }
+.delete-btn { background: rgba(220,38,38,.12); color: #991b1b; }
+.edit-btn { background: rgba(0,113,206,.12); color: var(--blue); }
+.schedule-btn { background: rgba(255,194,32,.22); color: #7c4a03; }
+.today-btn { background: rgba(21,128,61,.12); color: var(--success); }
+.empty-state { color: var(--muted); text-align: center; padding: 22px 8px; }
+
+.schedule-dialog {
+  width: min(420px, calc(100% - 32px));
+  border: 0;
+  padding: 18px;
+}
+.schedule-dialog::backdrop { background: rgba(8,24,39,.34); backdrop-filter: blur(4px); }
+.schedule-dialog form { display: grid; gap: 14px; }
+.schedule-dialog p { color: var(--muted); margin-bottom: 0; }
+
+@media (min-width: 720px) {
+  .dashboard { grid-template-columns: repeat(4, 1fr); }
+  .primary-stat { grid-column: span 2; }
+  .stat-card.wide { grid-column: span 2; }
+}
+
+@media (max-width: 430px) {
+  .two-col { grid-template-columns: 1fr; }
+  .hero { align-items: flex-start; }
+  .ghost-btn { padding: 10px 12px; }
+}
+
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Walmart Modular Planning</p>
+        <h1>Modular Tracker</h1>
+      </div>
+      <button id="clearCompletedBtn" class="ghost-btn" type="button">Clear Done</button>
+    </header>
+
+    <section class="dashboard" aria-label="Dashboard">
+      <article class="stat-card primary-stat">
+        <span>Completion</span>
+        <strong id="completionPercent">0%</strong>
+        <div class="progress-track"><div id="completionBar" class="progress-fill"></div></div>
+        <small id="completionBreakdown">0 of 0 complete</small>
+      </article>
+
+      <article class="stat-card">
+        <span>Remaining Labor</span>
+        <strong id="remainingLabor">0 hrs</strong>
+        <small id="remainingSections">0 sections remaining</small>
+      </article>
+
+      <article class="stat-card">
+        <span>Today’s Workload</span>
+        <strong id="todayLabor">0 hrs</strong>
+        <small id="todayBreakdown">0 mods • 0 sections</small>
+      </article>
+
+      <article class="stat-card">
+        <span>Overdue</span>
+        <strong id="overdueCount">0</strong>
+        <small id="overdueLabor">0 labor hrs overdue</small>
+      </article>
+
+      <article class="stat-card">
+        <span>Next 7 Days</span>
+        <strong id="weekLabor">0 hrs</strong>
+        <small id="weekMods">0 scheduled mods</small>
+      </article>
+
+      <article class="stat-card">
+        <span>Avg Labor / Section</span>
+        <strong id="laborPerSection">0</strong>
+        <small id="unscheduledCount">0 unscheduled mods</small>
+      </article>
+
+      <article class="stat-card wide">
+        <span>Recommended Next Mod</span>
+        <strong id="recommendedNext">Add a modular</strong>
+        <small id="recommendedReason">The next planned set will appear here.</small>
+      </article>
+    </section>
+
+    <section class="panel action-panel">
+      <div class="panel-header row">
+        <div>
+          <h2>Today’s Plan</h2>
+          <p id="todayPlanSummary">Mods scheduled for today appear here.</p>
+        </div>
+        <span id="todayDateBadge" class="date-badge"></span>
+      </div>
+      <div id="todayPlanList" class="compact-list"></div>
+    </section>
+
+    <section class="panel action-panel">
+      <div class="panel-header">
+        <h2>Unscheduled Mods</h2>
+        <p>Quickly move unscheduled work onto today’s plan or choose a later set date.</p>
+      </div>
+      <div id="unscheduledList" class="compact-list"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Add Modular</h2>
+        <p>Saved locally on this phone/browser.</p>
+      </div>
+
+      <form id="modForm" class="mod-form">
+        <input type="hidden" id="editId" />
+
+        <label>Department
+          <input id="department" type="text" placeholder="Ex: 72" required />
+        </label>
+
+        <label>Category
+          <input id="category" type="text" placeholder="Ex: Headphones" required />
+        </label>
+
+        <label>Category Description
+          <input id="categoryDescription" type="text" placeholder="Ex: Premium audio display" />
+        </label>
+
+        <div class="two-col">
+          <label>Sections
+            <input id="sections" type="number" min="0" step="1" placeholder="0" />
+          </label>
+
+          <label>Labor Hours
+            <input id="laborHours" type="number" min="0" step="0.25" placeholder="0" />
+          </label>
+        </div>
+
+        <label>Planned Set Date
+          <input id="plannedSetDate" type="date" />
+        </label>
+
+        <label>Notes
+          <textarea id="notes" rows="3" placeholder="Fixtures needed, issues, action items..."></textarea>
+        </label>
+
+        <div class="form-actions">
+          <button class="primary-btn" type="submit" id="saveBtn">Save Modular</button>
+          <button class="secondary-btn" type="button" id="cancelEditBtn" hidden>Cancel Edit</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel list-panel">
+      <div class="panel-header row">
+        <div>
+          <h2>Planned Modulars</h2>
+          <p id="modCount">No modulars yet.</p>
+        </div>
+        <select id="statusFilter" aria-label="Filter modulars">
+          <option value="all">All</option>
+          <option value="not-started">Not Started</option>
+          <option value="in-progress">In Progress</option>
+          <option value="complete">Complete</option>
+          <option value="unscheduled">Unscheduled</option>
+          <option value="overdue">Overdue</option>
+          <option value="today">Today</option>
+        </select>
+      </div>
+      <div id="modList" class="mod-list"></div>
+    </section>
+  </main>
+
+  <dialog id="scheduleDialog" class="schedule-dialog">
+    <form method="dialog" id="scheduleForm">
+      <h2>Schedule Modular</h2>
+      <p id="scheduleDialogTitle">Choose a planned set date.</p>
+      <input type="hidden" id="scheduleModId" />
+      <label>Planned Set Date
+        <input id="scheduleDateInput" type="date" required />
+      </label>
+      <div class="form-actions">
+        <button class="secondary-btn" value="cancel" type="button" id="scheduleCancelBtn">Cancel</button>
+        <button class="primary-btn" value="default" type="submit">Set Date</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+const STORAGE_KEY = "walmartModularTracker.v1";
+
+const form = document.getElementById("modForm");
+const fields = {
+  editId: document.getElementById("editId"),
+  department: document.getElementById("department"),
+  category: document.getElementById("category"),
+  categoryDescription: document.getElementById("categoryDescription"),
+  sections: document.getElementById("sections"),
+  laborHours: document.getElementById("laborHours"),
+  plannedSetDate: document.getElementById("plannedSetDate"),
+  notes: document.getElementById("notes"),
+};
+
+const modList = document.getElementById("modList");
+const todayPlanList = document.getElementById("todayPlanList");
+const unscheduledList = document.getElementById("unscheduledList");
+const statusFilter = document.getElementById("statusFilter");
+const saveBtn = document.getElementById("saveBtn");
+const cancelEditBtn = document.getElementById("cancelEditBtn");
+const clearCompletedBtn = document.getElementById("clearCompletedBtn");
+
+const scheduleDialog = document.getElementById("scheduleDialog");
+const scheduleForm = document.getElementById("scheduleForm");
+const scheduleModId = document.getElementById("scheduleModId");
+const scheduleDateInput = document.getElementById("scheduleDateInput");
+const scheduleDialogTitle = document.getElementById("scheduleDialogTitle");
+const scheduleCancelBtn = document.getElementById("scheduleCancelBtn");
+
+let modulars = loadModulars();
+
+function loadModulars() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  } catch {
+    return [];
+  }
+}
+
+function saveModulars() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(modulars));
+}
+
+function getTodayString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function addDays(dateString, days) {
+  const [year, month, day] = dateString.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function isBeforeToday(dateString) {
+  return dateString && dateString < getTodayString();
+}
+
+function isToday(dateString) {
+  return dateString === getTodayString();
+}
+
+function isWithinNextSevenDays(dateString) {
+  const today = getTodayString();
+  const weekEnd = addDays(today, 7);
+  return dateString && dateString >= today && dateString <= weekEnd;
+}
+
+function formatDate(dateString) {
+  if (!dateString) return "No set date";
+  const [year, month, day] = dateString.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+}
+
+function formatHours(value) {
+  const number = Number(value || 0);
+  return `${number.toFixed(number % 1 ? 2 : 0)} hrs`;
+}
+
+function statusLabel(status) {
+  return {
+    "not-started": "Not Started",
+    "in-progress": "In Progress",
+    "complete": "Complete"
+  }[status] || "Not Started";
+}
+
+function openScheduleDialog(id) {
+  const mod = modulars.find(m => m.id === id);
+  if (!mod) return;
+  scheduleModId.value = id;
+  scheduleDateInput.value = mod.plannedSetDate || getTodayString();
+  scheduleDialogTitle.textContent = `Choose a set date for D${mod.department} - ${mod.category}.`;
+  scheduleDialog.showModal();
+}
+
+function getMetrics() {
+  const total = modulars.length;
+  const completeMods = modulars.filter(m => m.status === "complete");
+  const openMods = modulars.filter(m => m.status !== "complete");
+  const todayMods = openMods.filter(m => isToday(m.plannedSetDate));
+  const overdueMods = openMods.filter(m => isBeforeToday(m.plannedSetDate));
+  const weekMods = openMods.filter(m => isWithinNextSevenDays(m.plannedSetDate));
+  const unscheduledMods = openMods.filter(m => !m.plannedSetDate);
+
+  const totalSections = modulars.reduce((sum, m) => sum + Number(m.sections || 0), 0);
+  const remainingSections = openMods.reduce((sum, m) => sum + Number(m.sections || 0), 0);
+  const remainingLabor = openMods.reduce((sum, m) => sum + Number(m.laborHours || 0), 0);
+  const todayLabor = todayMods.reduce((sum, m) => sum + Number(m.laborHours || 0), 0);
+  const todaySections = todayMods.reduce((sum, m) => sum + Number(m.sections || 0), 0);
+  const overdueLabor = overdueMods.reduce((sum, m) => sum + Number(m.laborHours || 0), 0);
+  const weekLabor = weekMods.reduce((sum, m) => sum + Number(m.laborHours || 0), 0);
+
+  return {
+    total,
+    complete: completeMods.length,
+    open: openMods.length,
+    completion: total ? Math.round((completeMods.length / total) * 100) : 0,
+    remainingLabor,
+    remainingSections,
+    totalSections,
+    todayMods,
+    todayLabor,
+    todaySections,
+    overdueMods,
+    overdueLabor,
+    weekMods,
+    weekLabor,
+    unscheduledMods,
+    laborPerSection: totalSections ? modulars.reduce((sum, m) => sum + Number(m.laborHours || 0), 0) / totalSections : 0
+  };
+}
+
+function getRecommendedMod(metrics) {
+  const openMods = modulars.filter(m => m.status !== "complete");
+
+  const overdue = metrics.overdueMods.sort((a, b) =>
+    a.plannedSetDate.localeCompare(b.plannedSetDate) || Number(b.laborHours || 0) - Number(a.laborHours || 0)
+  )[0];
+  if (overdue) return { mod: overdue, reason: "Overdue set date should be worked first." };
+
+  const today = metrics.todayMods.sort((a, b) =>
+    Number(b.laborHours || 0) - Number(a.laborHours || 0)
+  )[0];
+  if (today) return { mod: today, reason: "Scheduled for today with the highest labor impact." };
+
+  const dated = openMods
+    .filter(m => m.plannedSetDate)
+    .sort((a, b) => a.plannedSetDate.localeCompare(b.plannedSetDate) || Number(b.laborHours || 0) - Number(a.laborHours || 0))[0];
+  if (dated) return { mod: dated, reason: "Earliest upcoming planned set date." };
+
+  const unscheduled = openMods
+    .filter(m => !m.plannedSetDate)
+    .sort((a, b) => Number(b.laborHours || 0) - Number(a.laborHours || 0))[0];
+  if (unscheduled) return { mod: unscheduled, reason: "Unscheduled mod with the largest labor impact." };
+
+  return null;
+}
+
+function renderDashboard() {
+  const metrics = getMetrics();
+  const recommendation = getRecommendedMod(metrics);
+
+  document.getElementById("completionPercent").textContent = `${metrics.completion}%`;
+  document.getElementById("completionBar").style.width = `${metrics.completion}%`;
+  document.getElementById("completionBreakdown").textContent = `${metrics.complete} of ${metrics.total} complete`;
+  document.getElementById("remainingLabor").textContent = formatHours(metrics.remainingLabor);
+  document.getElementById("remainingSections").textContent = `${metrics.remainingSections} sections remaining`;
+  document.getElementById("todayLabor").textContent = formatHours(metrics.todayLabor);
+  document.getElementById("todayBreakdown").textContent = `${metrics.todayMods.length} mods • ${metrics.todaySections} sections`;
+  document.getElementById("overdueCount").textContent = metrics.overdueMods.length;
+  document.getElementById("overdueLabor").textContent = `${formatHours(metrics.overdueLabor)} overdue`;
+  document.getElementById("weekLabor").textContent = formatHours(metrics.weekLabor);
+  document.getElementById("weekMods").textContent = `${metrics.weekMods.length} scheduled mods`;
+  document.getElementById("laborPerSection").textContent = metrics.laborPerSection ? metrics.laborPerSection.toFixed(2) : "0";
+  document.getElementById("unscheduledCount").textContent = `${metrics.unscheduledMods.length} unscheduled mods`;
+
+  if (recommendation) {
+    document.getElementById("recommendedNext").textContent = `D${recommendation.mod.department} - ${recommendation.mod.category}`;
+    document.getElementById("recommendedReason").textContent =
+      `${recommendation.reason} ${statusLabel(recommendation.mod.status)} • ${formatDate(recommendation.mod.plannedSetDate)} • ${formatHours(recommendation.mod.laborHours)}`;
+  } else {
+    document.getElementById("recommendedNext").textContent = metrics.total ? "All modulars complete" : "Add a modular";
+    document.getElementById("recommendedReason").textContent = metrics.total ? "No remaining work in the tracker." : "The next planned set will appear here.";
+  }
+}
+
+function renderTodayPlan() {
+  const metrics = getMetrics();
+  document.getElementById("todayDateBadge").textContent = formatDate(getTodayString());
+  document.getElementById("todayPlanSummary").textContent =
+    `${metrics.todayMods.length} mod${metrics.todayMods.length === 1 ? "" : "s"} • ${formatHours(metrics.todayLabor)} • ${metrics.todaySections} sections`;
+
+  if (!metrics.todayMods.length) {
+    todayPlanList.innerHTML = `<div class="empty-state">No modulars are scheduled for today.</div>`;
+    return;
+  }
+
+  todayPlanList.innerHTML = metrics.todayMods
+    .sort((a, b) => Number(b.laborHours || 0) - Number(a.laborHours || 0))
+    .map(m => renderPlanCard(m, true))
+    .join("");
+}
+
+function renderUnscheduled() {
+  const metrics = getMetrics();
+  if (!metrics.unscheduledMods.length) {
+    unscheduledList.innerHTML = `<div class="empty-state">No unscheduled modulars.</div>`;
+    return;
+  }
+
+  unscheduledList.innerHTML = metrics.unscheduledMods
+    .sort((a, b) => Number(b.laborHours || 0) - Number(a.laborHours || 0))
+    .map(m => renderPlanCard(m, false))
+    .join("");
+}
+
+function renderPlanCard(m, todayMode) {
+  return `
+    <article class="plan-card ${isBeforeToday(m.plannedSetDate) ? "overdue" : ""}">
+      <div class="plan-title">D${escapeHtml(m.department)} • ${escapeHtml(m.category)}</div>
+      <div class="plan-meta">${escapeHtml(m.categoryDescription || "No description")}</div>
+      <div class="plan-meta">${m.sections || 0} sections • ${formatHours(m.laborHours)} • ${statusLabel(m.status)}</div>
+      ${m.notes ? `<div class="mod-notes">${escapeHtml(m.notes)}</div>` : ""}
+      <div class="plan-actions">
+        ${todayMode ? `
+          <button class="status-pill" onclick="updateStatus('${m.id}', 'in-progress')">Start</button>
+          <button class="status-pill complete" onclick="updateStatus('${m.id}', 'complete')">Complete</button>
+          <button class="schedule-btn" onclick="openScheduleDialog('${m.id}')">Move Date</button>
+        ` : `
+          <button class="today-btn" onclick="scheduleToday('${m.id}')">Schedule for Today</button>
+          <button class="schedule-btn" onclick="openScheduleDialog('${m.id}')">Schedule a Later Day</button>
+        `}
+      </div>
+    </article>
+  `;
+}
+
+function renderList() {
+  const filter = statusFilter.value;
+  const today = getTodayString();
+
+  const visible = modulars
+    .filter(m => {
+      if (filter === "all") return true;
+      if (filter === "unscheduled") return !m.plannedSetDate && m.status !== "complete";
+      if (filter === "overdue") return isBeforeToday(m.plannedSetDate) && m.status !== "complete";
+      if (filter === "today") return m.plannedSetDate === today && m.status !== "complete";
+      return m.status === filter;
+    })
+    .sort((a, b) => {
+      if (!a.plannedSetDate && !b.plannedSetDate) return String(a.department).localeCompare(String(b.department));
+      if (!a.plannedSetDate) return 1;
+      if (!b.plannedSetDate) return -1;
+      return a.plannedSetDate.localeCompare(b.plannedSetDate);
+    });
+
+  document.getElementById("modCount").textContent = modulars.length
+    ? `${modulars.length} modular${modulars.length === 1 ? "" : "s"} saved`
+    : "No modulars yet.";
+
+  if (!visible.length) {
+    modList.innerHTML = `<div class="empty-state">No modulars match this filter.</div>`;
+    return;
+  }
+
+  modList.innerHTML = visible.map(m => `
+    <article class="mod-card">
+      <div class="mod-top">
+        <div>
+          <div class="mod-title">D${escapeHtml(m.department)} • ${escapeHtml(m.category)}</div>
+          <div class="mod-meta">${escapeHtml(m.categoryDescription || "No description")}</div>
+        </div>
+        <span class="status-pill active">${statusLabel(m.status)}</span>
+      </div>
+      <div class="mod-meta">
+        ${m.sections || 0} sections • ${formatHours(m.laborHours)} • Set ${formatDate(m.plannedSetDate)}
+        ${isBeforeToday(m.plannedSetDate) && m.status !== "complete" ? ` • <span class="status-pill overdue-label">Overdue</span>` : ""}
+      </div>
+      ${m.notes ? `<div class="mod-notes">${escapeHtml(m.notes)}</div>` : ""}
+      <div class="status-row">
+        ${["not-started", "in-progress", "complete"].map(status => `
+          <button class="status-pill ${m.status === status ? "active" : ""}" onclick="updateStatus('${m.id}', '${status}')">${statusLabel(status)}</button>
+        `).join("")}
+      </div>
+      <div class="card-actions">
+        <button class="edit-btn" onclick="editModular('${m.id}')">Edit</button>
+        <button class="schedule-btn" onclick="openScheduleDialog('${m.id}')">${m.plannedSetDate ? "Change Date" : "Schedule"}</button>
+        <button class="delete-btn" onclick="deleteModular('${m.id}')">Delete</button>
+      </div>
+    </article>
+  `).join("");
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>'"]/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "'": "&#39;",
+    '"': "&quot;"
+  }[char]));
+}
+
+function render() {
+  saveModulars();
+  renderDashboard();
+  renderTodayPlan();
+  renderUnscheduled();
+  renderList();
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+
+  const existing = modulars.find(m => m.id === fields.editId.value);
+  const payload = {
+    id: fields.editId.value || crypto.randomUUID(),
+    department: fields.department.value.trim(),
+    category: fields.category.value.trim(),
+    categoryDescription: fields.categoryDescription.value.trim(),
+    sections: Number(fields.sections.value || 0),
+    laborHours: Number(fields.laborHours.value || 0),
+    plannedSetDate: fields.plannedSetDate.value,
+    notes: fields.notes.value.trim(),
+    status: existing?.status || "not-started",
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+
+  if (fields.editId.value) {
+    modulars = modulars.map(m => m.id === payload.id ? payload : m);
+  } else {
+    modulars.push(payload);
+  }
+
+  form.reset();
+  fields.editId.value = "";
+  saveBtn.textContent = "Save Modular";
+  cancelEditBtn.hidden = true;
+  render();
+});
+
+window.updateStatus = function(id, status) {
+  modulars = modulars.map(m => m.id === id ? { ...m, status, updatedAt: new Date().toISOString() } : m);
+  render();
+};
+
+window.scheduleToday = function(id) {
+  modulars = modulars.map(m => m.id === id ? { ...m, plannedSetDate: getTodayString(), updatedAt: new Date().toISOString() } : m);
+  render();
+};
+
+window.openScheduleDialog = openScheduleDialog;
+
+scheduleForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const id = scheduleModId.value;
+  const date = scheduleDateInput.value;
+  if (!id || !date) return;
+
+  modulars = modulars.map(m => m.id === id ? { ...m, plannedSetDate: date, updatedAt: new Date().toISOString() } : m);
+  scheduleDialog.close();
+  render();
+});
+
+scheduleCancelBtn.addEventListener("click", () => scheduleDialog.close());
+
+window.editModular = function(id) {
+  const mod = modulars.find(m => m.id === id);
+  if (!mod) return;
+  fields.editId.value = mod.id;
+  fields.department.value = mod.department;
+  fields.category.value = mod.category;
+  fields.categoryDescription.value = mod.categoryDescription || "";
+  fields.sections.value = mod.sections || "";
+  fields.laborHours.value = mod.laborHours || "";
+  fields.plannedSetDate.value = mod.plannedSetDate || "";
+  fields.notes.value = mod.notes || "";
+  saveBtn.textContent = "Update Modular";
+  cancelEditBtn.hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+window.deleteModular = function(id) {
+  modulars = modulars.filter(m => m.id !== id);
+  render();
+};
+
+cancelEditBtn.addEventListener("click", () => {
+  form.reset();
+  fields.editId.value = "";
+  saveBtn.textContent = "Save Modular";
+  cancelEditBtn.hidden = true;
+});
+
+clearCompletedBtn.addEventListener("click", () => {
+  modulars = modulars.filter(m => m.status !== "complete");
+  render();
+});
+
+statusFilter.addEventListener("change", renderList);
+
+// Single-file build: service worker registration removed so old cached app shells do not override this file.
+render();
+
+  </script>
+</body>
+</html>
